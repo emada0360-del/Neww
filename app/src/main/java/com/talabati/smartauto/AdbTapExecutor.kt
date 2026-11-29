@@ -192,14 +192,10 @@ object AdbTapExecutor {
 
     // ───────────────────────── النقر ─────────────────────────
 
-    /** ضغطة (أو ضغطتان) على زر «موافق»، كل واحدة بإحداثيات عشوائية جديدة داخل حدود الزر */
+    /** ضغطة واحدة فقط على زر «موافق» بإحداثيات عشوائية داخل حدود الزر */
     suspend fun executeAccept(rect: Rect, gapMs: Long) {
         withContext(Dispatchers.IO) {
             sendCommand(tapCommand(randomPoint(rect)))
-            if (gapMs > 0L) {
-                delay(gapMs + Random.nextLong(0L, 7L))
-                sendCommand(tapCommand(randomPoint(rect)))
-            }
         }
     }
 
