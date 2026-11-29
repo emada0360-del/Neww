@@ -203,11 +203,22 @@ object AdbTapExecutor {
         }
     }
 
-    /** ضغطة على زر الرقم بإحداثيات عشوائية داخل الزر */
+    /** ضغطة على زر الرقم: إحداثيات متغيرة من النصف العلوي الأيمن من الزر فقط،
+     *  بعيداً عن الحافة السفلى حتى لا تلامس زر «إلغاء» تحته */
     suspend fun executeDigit(rect: Rect) {
         withContext(Dispatchers.IO) {
-            sendCommand(tapCommand(randomPoint(rect)))
+            sendCommand(tapCommand(randomPointUpperRight(rect)))
         }
+    }
+
+    /** نقطة عشوائية من الربع العلوي الأيمن من المستطيل (بعيداً عن الحافة السفلى والجانب الأيسر) */
+    private fun randomPointUpperRight(rect: Rect): PointF {
+        val l = rect.left + (rect.width() * 0.55f).toInt()
+        val r = rect.right - (rect.width() * 0.12f).toInt()
+        val t = rect.top + (rect.height() * 0.15f).toInt()
+        val b = rect.top + (rect.height() * 0.45f).toInt()
+        if (r <= l || b <= t) return PointF(rect.exactCenterX(), rect.top + rect.height() * 0.3f)
+        return PointF(Random.nextInt(l, r + 1).toFloat(), Random.nextInt(t, b + 1).toFloat())
     }
 
     /** نقطة عشوائية داخل المستطيل (بهامش عن الحواف) ومختلفة عن آخر نقرة */
