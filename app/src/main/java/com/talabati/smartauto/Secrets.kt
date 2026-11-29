@@ -18,4 +18,6 @@ object Endpoints {
     val BASE: String get() = Sec.d("O4dTFtQ3PPwyh0gTijQn62eQCgLCa3KmP4cKFNNpcf02hlUJ12g+pDaAU1eJa3qhNpFGFcJpcqcykUYVwiNyoyM=")
     val LICENSES: String get() = Sec.d("P5pEA8l+dqA=")
     val REQUESTS: String get() = Sec.d("IZZWE8J+Z6A=")
+    /** بصمة SHA-256 لشهادة التوقيع الرسمية للتطبيق */
+    val APP_CERT_SHA256: String get() = Sec.d("YsZjUpM+VeBqwmFTl0srlmbCZFCfSyGSZ7YUJZVMK+RgxxNWk04nlWHEYV6QPSvqZspmX+U7UudqxhMk4jkmkA==")
 }

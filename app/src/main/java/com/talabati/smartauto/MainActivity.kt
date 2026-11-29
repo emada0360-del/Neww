@@ -31,7 +31,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -52,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlin.math.roundToLong
 
 class MainActivity : ComponentActivity() {
 
@@ -306,6 +304,25 @@ private fun SmartAutoScreen(
                     }
                 }
 
+                SectionCard(title = "رصد الكابتشا") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(text = "تعلّم صور الكابتشا تلقائياً")
+                        Switch(
+                            checked = cfg.captchaDetectionEnabled,
+                            onCheckedChange = { AutomationStore.setCaptchaDetectionEnabled(it) }
+                        )
+                    }
+                    Text(
+                        text = "الضغط على الكابتشا يستمر بكل الحالات. عند الإلغاء يتوقف فقط حفظ صور كابتشا جديدة وتدريب الذكاء الاصطناعي.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GrayOff
+                    )
+                }
+
                 // ───── نوع الطلبات ─────
                 SectionCard(title = "نوع الطلبات") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,26 +366,6 @@ private fun SmartAutoScreen(
                     )
                 }
 
-                // ───── السرعة ─────
-                SectionCard(title = "السرعة") {
-                    Text(
-                        text = if (cfg.tapGapMs == 0L) {
-                            "ضغطة واحدة على موافق"
-                        } else {
-                            "ضغطتان على موافق، الفاصل: ${cfg.tapGapMs} ms"
-                        }
-                    )
-                    Slider(
-                        value = cfg.tapGapMs.toFloat(),
-                        onValueChange = { AutomationStore.setTapGapMs(it.roundToLong()) },
-                        valueRange = 0f..100f
-                    )
-                    Text(
-                        text = "0 = ضغطة واحدة فقط. كل ضغطة تنزل بإحداثيات عشوائية داخل الزر.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GrayOff
-                    )
-                }
             }
         }
     }

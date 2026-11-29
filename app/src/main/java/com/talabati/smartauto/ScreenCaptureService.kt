@@ -42,8 +42,6 @@ class ScreenCaptureService : Service() {
         private const val NOTIF_ID = 4041
 
         // أوقات التهدئة بعد كل ضغطة (حتى لا نعتمد على لقطة قديمة للشاشة السابقة)
-        private const val ACCEPT_COOLDOWN_MS = 2000L
-        private const val DIGIT_COOLDOWN_MS = 350L
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -122,6 +120,12 @@ class ScreenCaptureService : Service() {
 
     private fun startCapture(resultCode: Int, resultData: Intent) {
         try {
+            if (!IntegrityCheck.isGenuine(applicationContext)) {
+                AutomationStore.setRunning(false, "نسخة غير أصلية")
+                AutomationStore.updateLog("نسخة غير أصلية — لا يمكن التشغيل")
+                stopSelf()
+                return
+            }
             val cached = LicenseManager.loadCached(applicationContext)
             if (cached?.isValidNow() != true) {
                 AutomationStore.setRunning(false, "التطبيق غير مفعّل")
@@ -171,8 +175,9 @@ class ScreenCaptureService : Service() {
             AdbTapExecutor.warmUp()
 
             scanJob = serviceScope.launch {
-                var nextAcceptAt = 0L
-                var nextDigitAt = 0L
+                var orderAccepted = false
+                var digitPressed = false
+                var noneStreak = 0
                 var lastLicenseCheckAt = 0L
                 while (isActive && AutomationStore.config.value.isRunning) {
                     val bitmap = acquireLatestBitmap(reader)
@@ -184,8 +189,14 @@ class ScreenCaptureService : Service() {
                         val nowLic = System.currentTimeMillis()
                         if (nowLic - lastLicenseCheckAt > 15_000L) {
                             lastLicenseCheckAt = nowLic
-                            if (LicenseManager.loadCached(applicationContext)?.isValidNow() != true) {
-                                AutomationStore.updateLog("تم إيقاف المراقبة: التفعيل غير صالح")
+                            val stillGenuine = IntegrityCheck.isGenuine(applicationContext)
+                            val stillValid = stillGenuine &&
+                                LicenseManager.loadCached(applicationContext)?.isValidNow() == true
+                            if (!stillValid) {
+                                AutomationStore.updateLog(
+                                    if (!stillGenuine) "تم إيقاف المراقبة: نسخة غير أصلية"
+                                    else "تم إيقاف المراقبة: التفعيل غير صالح"
+                                )
                                 stopCapture()
                                 stopSelf()
                                 break
@@ -194,37 +205,40 @@ class ScreenCaptureService : Service() {
                         }
                         val cfg = AutomationStore.config.value
                         val result = aiEngine.analyzeFrame(bitmap, cfg)
-                        val now = System.currentTimeMillis()
                         val rect = result.tapRect
 
+                        // كل طلب يُضغط عليه «موافق» مرة وحدة و«الرقم» مرة وحدة، بدون تكرار،
+                        // لين تختفي شاشة الطلب تماماً (طلب جديد) فيرجع يسمح بالضغط من جديد.
                         when (result.kind) {
                             ScreenKind.OFFER -> {
-                                if (rect != null) {
-                                    if (now >= nextAcceptAt) {
-                                        AutomationStore.updateLog(result.note)
-                                        AdbTapExecutor.executeAccept(rect, cfg.tapGapMs)
-                                        nextAcceptAt = System.currentTimeMillis() +
-                                            ACCEPT_COOLDOWN_MS + Random.nextLong(0L, 60L)
-                                    }
-                                } else {
+                                noneStreak = 0
+                                if (rect != null && !orderAccepted) {
+                                    AutomationStore.updateLog(result.note)
+                                    AdbTapExecutor.executeAccept(rect, cfg.tapGapMs)
+                                    orderAccepted = true
+                                } else if (rect == null) {
                                     AutomationStore.updateLog(result.note)
                                 }
                             }
 
                             ScreenKind.CAPTCHA -> {
-                                if (rect != null) {
-                                    if (now >= nextDigitAt) {
-                                        AutomationStore.updateLog(result.note)
-                                        AdbTapExecutor.executeDigit(rect)
-                                        nextDigitAt = System.currentTimeMillis() +
-                                            DIGIT_COOLDOWN_MS + Random.nextLong(0L, 60L)
-                                    }
-                                } else {
+                                noneStreak = 0
+                                if (rect != null && !digitPressed) {
+                                    AutomationStore.updateLog(result.note)
+                                    AdbTapExecutor.executeDigit(rect)
+                                    digitPressed = true
+                                } else if (rect == null) {
                                     AutomationStore.updateLog(result.note)
                                 }
                             }
 
-                            ScreenKind.NONE -> Unit
+                            ScreenKind.NONE -> {
+                                noneStreak++
+                                if (noneStreak >= 3) {
+                                    orderAccepted = false
+                                    digitPressed = false
+                                }
+                            }
                         }
                     } catch (e: CancellationException) {
                         throw e

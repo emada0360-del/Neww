@@ -27,9 +27,7 @@ data class ScanResult(
     val note: String = "",
     /** حدود الزر المطلوب الضغط داخله (موافق أو زر الرقم). null = لا ضغط */
     val tapRect: Rect? = null,
-    val digit: String? = null,
-    /** للنقر اليدوي: مستطيل يُضغط عند لمسة المستخدم حتى لو غير مستهدف (موافق، أو رقم غلط) */
-    val manualRect: Rect? = null
+    val digit: String? = null
 )
 
 data class AutomationConfig(
@@ -41,8 +39,8 @@ data class AutomationConfig(
     val tapGapMs: Long = 18L,
     /** رصد المناطق والمطاعم الجديدة تلقائياً وحفظها لتصنيفها */
     val autoLearn: Boolean = true,
-    /** نقر يدوي أوتوماتيكي: لمسة المستخدم بأي مكان تنفّذ الضغطة المناسبة */
-    val manualMode: Boolean = false
+    /** تفعيل/إلغاء رصد الكابتشا بالكامل (إيقافها يعني تجاهل شاشة الكابتشا تماماً) */
+    val captchaDetectionEnabled: Boolean = true
 )
 
 object AutomationStore {
@@ -51,7 +49,7 @@ object AutomationStore {
     private const val KEY_MODE = "mode"
     private const val KEY_GAP = "gap"
     private const val KEY_LEARN = "learn"
-    private const val KEY_MANUAL = "manual"
+    private const val KEY_CAPTCHA_ON = "captcha_on"
 
     private var prefs: SharedPreferences? = null
     private val _config = MutableStateFlow(AutomationConfig())
@@ -65,8 +63,9 @@ object AutomationStore {
         val mode = p.getString(KEY_MODE, null)
         val gap = p.getLong(KEY_GAP, -1L)
         val learn = p.getBoolean(KEY_LEARN, true)
+        val captchaOn = p.getBoolean(KEY_CAPTCHA_ON, true)
         _config.update { cur ->
-            var c = cur.copy(autoLearn = learn, manualMode = p.getBoolean(KEY_MANUAL, false))
+            var c = cur.copy(autoLearn = learn, captchaDetectionEnabled = captchaOn)
             if (mode != null) {
                 val m = runCatching { OrderFilterMode.valueOf(mode) }.getOrNull()
                 if (m != null) c = c.copy(orderFilterMode = m)
@@ -83,7 +82,7 @@ object AutomationStore {
             .putString(KEY_MODE, c.orderFilterMode.name)
             .putLong(KEY_GAP, c.tapGapMs)
             .putBoolean(KEY_LEARN, c.autoLearn)
-            .putBoolean(KEY_MANUAL, c.manualMode)
+            .putBoolean(KEY_CAPTCHA_ON, c.captchaDetectionEnabled)
             .apply()
     }
 
@@ -107,13 +106,13 @@ object AutomationStore {
         save()
     }
 
-    fun setManualMode(enabled: Boolean) {
-        _config.update { it.copy(manualMode = enabled) }
+    fun setAutoLearn(enabled: Boolean) {
+        _config.update { it.copy(autoLearn = enabled) }
         save()
     }
 
-    fun setAutoLearn(enabled: Boolean) {
-        _config.update { it.copy(autoLearn = enabled) }
+    fun setCaptchaDetectionEnabled(enabled: Boolean) {
+        _config.update { it.copy(captchaDetectionEnabled = enabled) }
         save()
     }
 }

@@ -445,7 +445,7 @@ class AiScreenEngine(private val context: Context) {
         val ai = CaptchaTrainerStore.predict(context, features)
 
         // حفظ صورة الكابتشا بالخلفية (لا يؤخر الضغط)
-        if (iso != null && cfg.autoLearn && features != null && !CaptchaSamplesStore.hasSimilar(features)) {
+        if (iso != null && cfg.captchaDetectionEnabled && features != null && !CaptchaSamplesStore.hasSimilar(features)) {
             val f = features
             val crop = colorCrop(bitmap, iso)
             if (crop != null) {
@@ -487,14 +487,14 @@ class AiScreenEngine(private val context: Context) {
         }
 
         // تدريب الـAI فقط من القراءة النظيفة، وعند الاتفاق أو عدم ثقة الـAI
-        if (known == null && digit != null && features != null && iso != null) {
+        if (cfg.captchaDetectionEnabled && known == null && digit != null && features != null && iso != null) {
             if (ai == null || ai.first.toString() == digit || ai.second < 0.50f) {
                 CaptchaTrainerStore.trainSample(context, digit[0], features)
             }
         }
 
         // تعلّم تلقائي: إذا ضغط المستخدم رقماً بنفسه (يظهر فوق اللوحة) نحفظه مع صورة الكابتشا
-        if (cfg.autoLearn && features != null && known == null && iso != null) {
+        if (cfg.captchaDetectionEnabled && features != null && known == null && iso != null) {
             val entered = readEnteredDigit(bitmap, keypad)
             if (entered != null && entered != finalDigit) {
                 CaptchaSamplesStore.learnFromUser(features, entered[0]) { colorCrop(bitmap, iso) }

@@ -37,10 +37,12 @@ import java.util.Locale
 @Composable
 fun LicenseGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
+    val genuine = remember { IntegrityCheck.isGenuine(context) }
     var status by remember { mutableStateOf(LicenseManager.loadCached(context)) }
     var checked by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(genuine) {
+        if (!genuine) return@LaunchedEffect
         while (true) {
             val fresh = LicenseManager.refresh(context)
             if (fresh != null) status = fresh
@@ -49,11 +51,35 @@ fun LicenseGate(content: @Composable () -> Unit) {
         }
     }
 
-    val valid = status?.isValidNow() == true
+    val valid = genuine && status?.isValidNow() == true
     if (valid) {
         content()
+    } else if (!genuine) {
+        TamperedScreen()
     } else {
         LockedScreen(deviceId = LicenseManager.deviceId(context), status = status, checked = checked)
+    }
+}
+
+@Composable
+private fun TamperedScreen() {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "نسخة غير أصلية",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(6.dp))
+            Text(
+                text = "هذا التطبيق مُعدَّل أو موقّع بشكل غير رسمي، فلا يعمل.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
 
