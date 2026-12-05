@@ -627,7 +627,9 @@ class AiScreenEngine(private val context: Context) {
             }
         if (bands.size < 3) return null
 
-        val pitchTol = max(14, (h * 0.02f).toInt())
+        // نستخدم هامش تفاوت نسبي للمسافة بين الصفوف (مو رقم ثابت) حتى ما ينخدع على
+        // شاشات بدقة عالية بمسافة "شبه متطابقة" غلط بين سطرين مختلفين بالمصادفة،
+        // ونتحقق كمان إن الصف الرابع (المستنتج بالحساب) له وجود فعلي بالصورة.
         var triple: List<IntArray>? = null
         for (i in 0..bands.size - 3) {
             val c0 = (bands[i][0] + bands[i][1]) / 2
@@ -635,9 +637,15 @@ class AiScreenEngine(private val context: Context) {
             val c2 = (bands[i + 2][0] + bands[i + 2][1]) / 2
             val p1 = c1 - c0
             val p2 = c2 - c1
-            if (abs(p1 - p2) <= pitchTol && p1 >= (h * 0.06f).toInt() && p1 <= (h * 0.14f).toInt()) {
-                triple = listOf(bands[i], bands[i + 1], bands[i + 2])
-                break
+            if (p1 <= 0) continue
+            val relTol = p1 * 0.15f
+            if (abs(p1 - p2) <= relTol && p1 >= (h * 0.06f).toInt() && p1 <= (h * 0.14f).toInt()) {
+                val s4c = c2 + p2
+                val row4Exists = bands.any { b -> abs(((b[0] + b[1]) / 2f) - s4c) < p1 * 0.25f }
+                if (row4Exists) {
+                    triple = listOf(bands[i], bands[i + 1], bands[i + 2])
+                    break
+                }
             }
         }
         if (triple == null) return null
