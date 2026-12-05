@@ -516,10 +516,20 @@ class AiScreenEngine(private val context: Context) {
     }
 
     /**
+     * نجرب الطريقة الجديدة (بكسلات الأرقام البيضاء — تشتغل حتى لو تباين لون الزر مع
+     * الخلفية ضعيف، مثل بعض أجهزة Honor/هواوي) أولاً، وإذا ما لقت شي نرجع للطريقة
+     * القديمة (تباين لون الزر مع الخلفية) كاحتياط — حتى تشتغل الكبتشة على أكبر عدد
+     * من الأجهزة بدون ما نضحي بأي جهاز كان شغّال زين من قبل.
+     */
+    private fun detectKeypad(bitmap: Bitmap): Keypad? {
+        return detectKeypadGlyph(bitmap) ?: detectKeypadBgContrast(bitmap)
+    }
+
+    /**
      * لوحة الأرقام: نكشف الصفوف بمسح عمودي قرب حافة العمود الأول (موقع اللوحة يتغير حسب عدد أسطر النص)،
      * ثم الأعمدة بمسح أفقي داخل أحد الصفوف.
      */
-    private fun detectKeypad(bitmap: Bitmap): Keypad? {
+    private fun detectKeypadBgContrast(bitmap: Bitmap): Keypad? {
         val w = bitmap.width
         val h = bitmap.height
         if (w < 200 || h < 400) return null
@@ -579,6 +589,125 @@ class AiScreenEngine(private val context: Context) {
         }
         if (colRuns == null) return null
         return Keypad(colRuns, rows)
+    }
+
+    /**
+     * نعتمد على بكسلات الأرقام البيضاء نفسها (عالية التباين دائماً بغض النظر عن درجة
+     * خلفية الزر، التي قد تكون قريبة جداً من لون الشاشة على بعض الأجهزة/الثيمات وتخلي
+     * الكشف المعتمد على تباين الزر مع الخلفية يفشل). نحسب عدد البكسلات البيضاء
+     * بكل سطر لنكتشف أسطر الأرقام (1-2-3 / 4-5-6 / 7-8-9 / 0)، ثم نفس الفكرة بالأعمدة.
+     */
+    private fun detectKeypadGlyph(bitmap: Bitmap): Keypad? {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 200 || h < 400) return null
+
+        val y0 = (h * 0.38f).toInt()
+        val scanH = h - y0
+        if (scanH <= 0) return null
+        val data = ensureBuf(w * scanH)
+        bitmap.getPixels(data, 0, w, 0, y0, w, scanH)
+
+        // ───── أسطر الأرقام (عدد البكسلات البيضاء بكل سطر) ─────
+        val rowCounts = IntArray(scanH)
+        for (y in 0 until scanH) {
+            var c = 0
+            val base = y * w
+            for (x in 0 until w) {
+                if (isWhiteText(data[base + x])) c++
+            }
+            rowCounts[y] = c
+        }
+        val rowThr = max(3, (w * 0.008f).toInt())
+        val bands = bandsFromCounts(rowCounts, rowThr)
+            .map { intArrayOf(it[0], it[1]) }
+            .filter {
+                val bh = it[1] - it[0]
+                bh >= (h * 0.012f).toInt() && bh <= (h * 0.055f).toInt()
+            }
+        if (bands.size < 3) return null
+
+        val pitchTol = max(14, (h * 0.02f).toInt())
+        var triple: List<IntArray>? = null
+        for (i in 0..bands.size - 3) {
+            val c0 = (bands[i][0] + bands[i][1]) / 2
+            val c1 = (bands[i + 1][0] + bands[i + 1][1]) / 2
+            val c2 = (bands[i + 2][0] + bands[i + 2][1]) / 2
+            val p1 = c1 - c0
+            val p2 = c2 - c1
+            if (abs(p1 - p2) <= pitchTol && p1 >= (h * 0.06f).toInt() && p1 <= (h * 0.14f).toInt()) {
+                triple = listOf(bands[i], bands[i + 1], bands[i + 2])
+                break
+            }
+        }
+        if (triple == null) return null
+
+        val centers = triple.map { (it[0] + it[1]) / 2 }
+        val pitch = centers[2] - centers[1]
+        val btnH = (pitch * 0.78f).toInt()
+        val rowCenters = listOf(centers[0], centers[1], centers[2], centers[2] + pitch)
+        val rows = ArrayList<IntArray>()
+        for (cy in rowCenters) {
+            val top = (y0 + cy - btnH / 2).coerceIn(0, h - 1)
+            val bottom = (y0 + cy + btnH / 2).coerceIn(0, h - 1)
+            rows.add(intArrayOf(top, bottom))
+        }
+
+        // ───── أعمدة الأرقام: نفس الفكرة لكن أفقياً، داخل نطاق السطر الأول ـ
+        val band0 = triple[0]
+        val colCounts = IntArray(w)
+        for (y in band0[0]..band0[1]) {
+            val base = y * w
+            for (x in 0 until w) {
+                if (isWhiteText(data[base + x])) colCounts[x]++
+            }
+        }
+        val colThr = max(2, ((band0[1] - band0[0]) * 0.15f).toInt())
+        val colBands = bandsFromCounts(colCounts, colThr)
+        // صف أرقام حقيقي ينتج 3 كتل بيضاء فقط (أرقام). نص عادي بالسطر نفسه ينتج كتل كثيرة
+        // متناثرة (حرف حرف) — نرفض كل ما يخالف هذا النمط بدل محاولة "أقرب تطابق" وهمي.
+        if (colBands.size !in 3..5) return null
+        val colCenters = colBands.map { (it[0] + it[1]) / 2f / w to it }
+        val target = floatArrayOf(0.25f, 0.50f, 0.75f)
+        val chosen = ArrayList<IntArray>()
+        for (t in target) {
+            val best = colCenters.minByOrNull { abs(it.first - t) } ?: return null
+            if (abs(best.first - t) > 0.08f) return null
+            chosen.add(best.second)
+        }
+        // تحقّق أخير: ارتفاع كتل الصفوف الثلاث يجب يكون متقارب (نفس حجم خط الأرقام)،
+        // عكس أسطر النص العادي الي ترتفاعها يتفاوت
+        val heights = triple.map { it[1] - it[0] }
+        val avgH = heights.average()
+        if (heights.any { abs(it - avgH) > avgH * 0.35 }) return null
+
+        val colPitch = ((chosen[2][0] + chosen[2][1]) / 2) - ((chosen[1][0] + chosen[1][1]) / 2)
+        if (colPitch <= 0) return null
+        val btnW = (colPitch * 0.80f).toInt()
+        val cols = ArrayList<IntArray>()
+        for (cb in chosen) {
+            val cx = (cb[0] + cb[1]) / 2
+            cols.add(intArrayOf((cx - btnW / 2).coerceAtLeast(0), (cx + btnW / 2).coerceAtMost(w - 1)))
+        }
+
+        return Keypad(cols, rows)
+    }
+
+    /** يحوّل مصفوفة أعداد (تمثل كثافة البكسلات البيضاء) إلى نطاقات متصلة أعلى من عتبة معيّنة */
+    private fun bandsFromCounts(counts: IntArray, thr: Int): List<IntArray> {
+        val out = ArrayList<IntArray>()
+        var s = -1
+        for (i in counts.indices) {
+            val on = counts[i] > thr
+            if (on) {
+                if (s < 0) s = i
+            } else if (s >= 0) {
+                out.add(intArrayOf(s, i))
+                s = -1
+            }
+        }
+        if (s >= 0) out.add(intArrayOf(s, counts.size))
+        return out
     }
 
     /** الرقم الذي ظهر فوق لوحة الأرقام بعد أن ضغط المستخدم (أبيض على خلفية داكنة) */
