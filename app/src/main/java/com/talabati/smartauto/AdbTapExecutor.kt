@@ -181,11 +181,15 @@ object AdbTapExecutor {
         val cmd = if (hidden) {
             "c=\$(settings get secure icon_blacklist); " +
                 "case \"\$c\" in *screen_record*) ;; null|\"\") settings put secure icon_blacklist screen_record;; " +
-                "*) settings put secure icon_blacklist \"\$c,screen_record\";; esac"
+                "*) settings put secure icon_blacklist \"\$c,screen_record\";; esac; " +
+                // محاولة إضافية: تعطيل نقطة/شريط مؤشر الخصوصية (كاميرا/مايك/تسجيل) على مستوى النظام.
+                // يشتغل على بعض إصدارات أندرويد فقط (ليس كل الشركات تحترمه).
+                "settings put secure privacy_indicators_enabled 0"
         } else {
             "c=\$(settings get secure icon_blacklist | sed 's/,\\?screen_record//;s/^screen_record,\\?//;s/^screen_record\$//'); " +
                 "if [ -z \"\$c\" ] || [ \"\$c\" = null ]; then settings delete secure icon_blacklist; " +
-                "else settings put secure icon_blacklist \"\$c\"; fi"
+                "else settings put secure icon_blacklist \"\$c\"; fi; " +
+                "settings put secure privacy_indicators_enabled 1"
         }
         return sendCommand(cmd)
     }
