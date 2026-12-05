@@ -10,7 +10,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -137,16 +140,22 @@ class MainActivity : ComponentActivity() {
 }
 
 private val GreenOk = Color(0xFF2E7D32)
-private val RedStop = Color(0xFFC62828)
-private val GrayOff = Color(0xFF9E9E9E)
+private val RedStop = Color(0xFFFF4D4D)
+private val GrayOff = Color(0xFF6B7280)
+private val AccentPurple = Color(0xFF8B5CF6)
+private val BgDark = Color(0xFF0E0E14)
+private val SurfaceDark = Color(0xFF1A1A24)
 
 @Composable
 private fun AppTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Color(0xFFC62828),
-            background = Color(0xFFF4F5F7),
-            surface = Color.White
+        colorScheme = darkColorScheme(
+            primary = AccentPurple,
+            secondary = Color(0xFF22D3A6),
+            background = BgDark,
+            surface = SurfaceDark,
+            onBackground = Color(0xFFECECF1),
+            onSurface = Color(0xFFECECF1)
         ),
         content = content
     )
@@ -156,11 +165,13 @@ private fun AppTheme(content: @Composable () -> Unit) {
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
@@ -205,7 +216,7 @@ private fun SmartAutoScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Talabati Smart Auto",
+                    text = "Rocky",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
