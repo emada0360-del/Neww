@@ -76,6 +76,27 @@ class MainActivity : ComponentActivity() {
     private val notificationLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    /** يطلب من المستخدم استثناء التطبيق من تحسين البطارية حتى لا يقتله النظام بالخلفية */
+    private fun requestIgnoreBatteryOptimizations() {
+        try {
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            if (pm?.isIgnoringBatteryOptimizations(packageName) == true) {
+                AutomationStore.updateLog("التطبيق مستثنى من تحسين البطارية مسبقاً")
+                return
+            }
+            val intent = Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AutomationStore.init(applicationContext)
@@ -94,7 +115,8 @@ class MainActivity : ComponentActivity() {
                         cfg = cfg,
                         onRequestShizuku = { AdbTapExecutor.requestPermission() },
                         onStart = { requestScreenCapture() },
-                        onStop = { stopScreenCapture() }
+                        onStop = { stopScreenCapture() },
+                        onIgnoreBattery = { requestIgnoreBatteryOptimizations() }
                     )
                 }
             }
@@ -156,7 +178,8 @@ private fun SmartAutoScreen(
     cfg: AutomationConfig,
     onRequestShizuku: () -> Unit,
     onStart: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onIgnoreBattery: () -> Unit
 ) {
     // حالة Shizuku تتحدث كل ثانية
     var shizukuReady by remember { mutableStateOf(false) }
@@ -249,6 +272,13 @@ private fun SmartAutoScreen(
                                 Text("إيقاف")
                             }
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = onIgnoreBattery,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("استثناء التطبيق من تحسين البطارية (منع إيقافه بالخلفية)")
                     }
                 }
 

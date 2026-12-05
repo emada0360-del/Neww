@@ -17,6 +17,7 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
@@ -51,6 +52,7 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var scanJob: Job? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,6 +60,30 @@ class ScreenCaptureService : Service() {
         super.onCreate()
         AutomationStore.init(applicationContext)
         createNotificationChannel()
+    }
+
+    /** يمنع نظام أندرويد من تهدئة المعالج أثناء عمل الخدمة (حتى لا تتوقف المراقبة بالخلفية) */
+    private fun acquireWakeLock() {
+        try {
+            if (wakeLock?.isHeld == true) return
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "SmartAuto::CaptureWakeLock"
+            ).apply {
+                setReferenceCounted(false)
+                acquire(6 * 60 * 60 * 1000L) // حد أقصى 6 ساعات كأمان، تتجدد تلقائياً طالما الخدمة شغالة
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+        } catch (_: Exception) {
+        }
+        wakeLock = null
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -170,6 +196,7 @@ class ScreenCaptureService : Service() {
                 null
             )
 
+            acquireWakeLock()
             AutomationStore.setRunning(true, "المراقبة الحية شغالة الآن...")
             AutomationStore.updateLog("تم تشغيل مراقبة الشاشة بنجاح")
             AdbTapExecutor.warmUp()
@@ -178,6 +205,7 @@ class ScreenCaptureService : Service() {
                 var orderAccepted = false
                 var digitPressed = false
                 var noneStreak = 0
+                var lastAcceptAt = 0L
                 var lastLicenseCheckAt = 0L
                 while (isActive && AutomationStore.config.value.isRunning) {
                     val bitmap = acquireLatestBitmap(reader)
@@ -212,10 +240,15 @@ class ScreenCaptureService : Service() {
                         when (result.kind) {
                             ScreenKind.OFFER -> {
                                 noneStreak = 0
+                                val now = System.currentTimeMillis()
+                                // نعيد السماح بالضغط لو مر 3 ثواني من آخر ضغطة وما زال نفس
+                                // الطلب (أو طلب جديد) ظاهر — حتى لو ما وصلنا 3 فريمات "لا يوجد طلب"
+                                if (now - lastAcceptAt >= 3000L) orderAccepted = false
                                 if (rect != null && !orderAccepted) {
                                     AutomationStore.updateLog(result.note)
                                     AdbTapExecutor.executeAccept(rect, cfg.tapGapMs)
                                     orderAccepted = true
+                                    lastAcceptAt = now
                                 } else if (rect == null) {
                                     AutomationStore.updateLog(result.note)
                                 }
@@ -301,6 +334,7 @@ class ScreenCaptureService : Service() {
         } catch (_: Exception) {
         }
         mediaProjection = null
+        releaseWakeLock()
         AutomationStore.setRunning(false, "متوقف")
     }
 
