@@ -117,11 +117,7 @@ class AiScreenEngine(private val context: Context) {
 
         val keypad = detectKeypad(bitmap)
         if (keypad != null) {
-            val skip = lastOfferTargeted == false &&
-                System.currentTimeMillis() - lastOfferAt < 120_000L
-            if (skip) {
-                return ScanResult(ScreenKind.CAPTCHA, "كابتشا: الطلب من منطقة/مطعم غير مستهدف — تم التجاهل")
-            }
+            // نرصد ونضغط الكبتشة دائماً بغض النظر عن استهداف المنطقة/المطعم
             return analyzeCaptcha(bitmap, keypad, cfg)
         }
 
