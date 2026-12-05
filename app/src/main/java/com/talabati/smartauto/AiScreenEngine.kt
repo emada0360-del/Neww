@@ -117,8 +117,12 @@ class AiScreenEngine(private val context: Context) {
 
         val keypad = detectKeypad(bitmap)
         if (keypad != null) {
-            // نرصد ونضغط الكبتشة دائماً بغض النظر عن استهداف المنطقة/المطعم
-            return analyzeCaptcha(bitmap, keypad, cfg)
+            val result = analyzeCaptcha(bitmap, keypad, cfg)
+            // الرصد والتعلّم يصير دائماً، بس الضغط الفعلي بس إذا المنطقة/المطعم مستهدفين
+            if (lastOfferTargeted != true && result.tapRect != null) {
+                return result.copy(tapRect = null, note = result.note + " (منطقة غير مستهدفة — بدون ضغط)")
+            }
+            return result
         }
 
         return ScanResult()
