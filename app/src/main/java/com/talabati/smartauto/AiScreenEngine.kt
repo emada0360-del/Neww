@@ -489,25 +489,18 @@ class AiScreenEngine(private val context: Context) {
             }
         }
 
-        // تعلّم تلقائي: إذا ضغط المستخدم رقماً بنفسه (يظهر فوق اللوحة) نحفظه مع صورة الكابتشا
-        if (cfg.captchaDetectionEnabled && features != null && known == null && iso != null) {
-            val entered = readEnteredDigit(bitmap, keypad)
-            if (entered != null && entered != finalDigit) {
-                CaptchaSamplesStore.learnFromUser(features, entered[0]) { colorCrop(bitmap, iso) }
-            }
-        }
+        // (تم إلغاء التعلّم من ضغطة المستخدم على شاشة التوصيل — التعلّم الآن فقط
+        // عن طريق كتابة الرقم يدوياً بخانة «الكابتشا المرصودة» داخل التطبيق)
 
         if (finalDigit == null) {
             return ScanResult(ScreenKind.CAPTCHA, "كابتشا: تعذّر قراءة الرقم")
         }
-        val rect = keypad.rectFor(finalDigit[0])
-            ?: return ScanResult(ScreenKind.CAPTCHA, "كابتشا: زر الرقم غير موجود")
-
+        // هذا الرقم جاي من قراءة OCR لحظية (مو من صورة محفوظة/مدرَّبة بثقة عالية —
+        // تلك الحالتين رجعتا فوق بتاپريكت جاهز). نعرضه بس ما نضغطه، لين يصير
+        // «معلَّم» (يتخزن بصورة مشابهة بالمحفوظات) ويضغط تلقائياً بالمرة الجاية.
         return ScanResult(
             kind = ScreenKind.CAPTCHA,
-            note = "كابتشا | رقم: $finalDigit",
-            tapRect = rect,
-            digit = finalDigit
+            note = "كابتشا | رقم: $finalDigit (غير مدرَّب — يحتاج ضغطة يدوية أول مرة)"
         )
     }
 

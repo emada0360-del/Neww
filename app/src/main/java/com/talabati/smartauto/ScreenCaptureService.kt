@@ -255,12 +255,15 @@ class ScreenCaptureService : Service() {
                             }
 
                             ScreenKind.CAPTCHA -> {
+                                // يضغط تلقائياً فقط إذا الرقم «معلَّم» (مطابقة محفوظة أو
+                                // ثقة عالية من الذكاء الاصطناعي). أول مرة يشوف شكل كبتشا
+                                // جديد ما يضغط — ينتظر ضغطتك اليدوية حتى يتعلّمه.
                                 noneStreak = 0
                                 if (rect != null && !digitPressed) {
                                     AutomationStore.updateLog(result.note)
                                     AdbTapExecutor.executeDigit(rect)
                                     digitPressed = true
-                                } else if (rect == null) {
+                                } else {
                                     AutomationStore.updateLog(result.note)
                                 }
                             }
