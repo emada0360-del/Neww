@@ -499,12 +499,15 @@ class AiScreenEngine(private val context: Context) {
         if (finalDigit == null) {
             return ScanResult(ScreenKind.CAPTCHA, "كابتشا: تعذّر قراءة الرقم")
         }
-        // هذا الرقم جاي من قراءة OCR لحظية (مو من صورة محفوظة/مدرَّبة بثقة عالية —
-        // تلك الحالتين رجعتا فوق بتاپريكت جاهز). نعرضه بس ما نضغطه، لين يصير
-        // «معلَّم» (يتخزن بصورة مشابهة بالمحفوظات) ويضغط تلقائياً بالمرة الجاية.
+        // يضغط على أي رقم توصّل له التطبيق (محفوظ، أو تقدير ذكاء اصطناعي، أو قراءة
+        // مباشرة) — التعلّم يضل منفصل تماماً (بس من خانة الكابتشا المرصودة بالتطبيق).
+        val rect = keypad.rectFor(finalDigit[0])
+            ?: return ScanResult(ScreenKind.CAPTCHA, "كابتشا: زر الرقم غير موجود")
         return ScanResult(
             kind = ScreenKind.CAPTCHA,
-            note = "كابتشا | رقم: $finalDigit (غير مدرَّب — يحتاج ضغطة يدوية أول مرة)"
+            note = "كابتشا | رقم: $finalDigit",
+            tapRect = rect,
+            digit = finalDigit
         )
     }
 
