@@ -295,6 +295,11 @@ private fun SmartAutoScreen(
                     }
                 }
 
+                // ───── الكابتشا (فوق، قريبة من بداية التطبيق) ─────
+                SectionCard(title = "الكابتشا المرصودة") {
+                    CaptchaSamplesSection()
+                }
+
                 // ───── آخر نشاط ─────
                 SectionCard(title = "آخر نشاط") {
                     Text(
@@ -326,11 +331,6 @@ private fun SmartAutoScreen(
                 // ───── نسخ التعلم ─────
                 SectionCard(title = "نسخ التعلم") {
                     LearningTransferSection()
-                }
-
-                // ───── الكابتشا ─────
-                SectionCard(title = "الكابتشا المرصودة") {
-                    CaptchaSamplesSection()
                 }
 
                 SectionCard(title = "الرصد التلقائي") {
