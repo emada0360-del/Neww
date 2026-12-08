@@ -34,6 +34,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -217,11 +221,25 @@ private fun SmartAutoScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = "Rocky",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                var showSettings by remember { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Rocky",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    OutlinedButton(onClick = { showSettings = true }) {
+                        Text("⚙ إعدادات")
+                    }
+                }
+
+                if (showSettings) {
+                    SettingsDialog(cfg = cfg, onDismiss = { showSettings = false })
+                }
 
                 // ───── التحكم والحالة ─────
                 SectionCard(title = "التحكم") {
@@ -295,11 +313,6 @@ private fun SmartAutoScreen(
                     }
                 }
 
-                // ───── الكابتشا (فوق، قريبة من بداية التطبيق) ─────
-                SectionCard(title = "الكابتشا المرصودة") {
-                    CaptchaSamplesSection()
-                }
-
                 // ───── آخر نشاط ─────
                 SectionCard(title = "آخر نشاط") {
                     Text(
@@ -328,7 +341,44 @@ private fun SmartAutoScreen(
                     )
                 }
 
-                // ───── نسخ التعلم ─────
+                // ───── الكابتشا ─────
+                SectionCard(title = "الكابتشا المرصودة") {
+                    CaptchaSamplesSection()
+                }
+
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsDialog(cfg: AutomationConfig, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = BgDark,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "إعدادات التطبيق",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TextButton(onClick = onDismiss) { Text("إغلاق") }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
                 SectionCard(title = "نسخ التعلم") {
                     LearningTransferSection()
                 }
@@ -366,7 +416,6 @@ private fun SmartAutoScreen(
                     )
                 }
 
-                // ───── نوع الطلبات ─────
                 SectionCard(title = "نوع الطلبات") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
@@ -391,24 +440,6 @@ private fun SmartAutoScreen(
                         color = GrayOff
                     )
                 }
-
-                // ───── أيقونة التسجيل ─────
-                SectionCard(title = "أيقونة التسجيل الحمرا") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            Thread { AdbTapExecutor.setRecordIconHidden(true) }.start()
-                        }) { Text("إخفاء") }
-                        OutlinedButton(onClick = {
-                            Thread { AdbTapExecutor.setRecordIconHidden(false) }.start()
-                        }) { Text("إظهار") }
-                    }
-                    Text(
-                        text = "يحتاج Shizuku شغّال. قد ما ينفع على أندرويد 15 إذا النقطة مؤشر نظام ثابت. أعد تشغيل المراقبة بعد الضغط.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GrayOff
-                    )
-                }
-
             }
         }
     }
